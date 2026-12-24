@@ -1,0 +1,30 @@
+name: Windows EXE
+on:
+  push:
+    paths:
+      - '.github/workflows/windows-build.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci
+      - name: Compile
+        run: npm run build
+      - name: Package Windows x64
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force assets | Out-Null
+          node -e "const fs=require('fs');const p=require('./package.json');if(p.build.win.icon&&!fs.existsSync(p.build.win.icon))delete p.build.win.icon;fs.writeFileSync('package.json',JSON.stringify(p,null,2))"
+          npx electron-builder --win nsis portable --x64 --publish never
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Windows-EXE
+          path: release/**/*.exe
+          if-no-files-found: error
